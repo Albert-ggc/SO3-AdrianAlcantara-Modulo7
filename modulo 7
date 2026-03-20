@@ -1,0 +1,77 @@
+Practica 1 NFS
+===========================================================
+sudo apt update
+sudo apt install nfs-kernel-server -y
+
+sudo mkdir -p /srv/nfs/compartida
+sudo chown nobody:nogroup /srv/nfs/compartida
+sudo chmod 777 /srv/nfs/compartida
+
+echo "/srv/nfs/compartida 10.0.0.106(rw,sync,no_subtree_check)" | sudo tee -a /etc/exports
+
+sudo exportfs -a
+sudo systemctl restart nfs-kernel-server
+cliente:
+sudo apt update
+sudo apt install nfs-common -y
+
+sudo mkdir -p /mnt/nfs
+sudo mount 10.0.0.100:/srv/nfs/compartida /mnt/nfs
+echo "10.0.0.100:/srv/nfs/compartida /mnt/nfs nfs defaults 0 0" | sudo tee -a /etc/fstab
+==============================================================================
+Practica 2: Samba
+==============================================================================
+sudo apt update
+sudo apt install samba -y
+
+sudo mkdir -p /srv/samba/compartida
+
+sudo groupadd smbgrupo
+sudo useradd -m -G smbgrupo adrian
+sudo passwd adrian
+sudo smbpasswd -a adrian
+
+sudo chown -R adrian:smbgrupo /srv/samba/compartida
+sudo chmod -R 2770 /srv/samba/compartida
+sudo nano /etc/samba/smb.conf
+[Compartida]
+   path = /srv/samba/compartida
+   valid users = @smbgrupo
+   read only = no
+   browsable = yes
+sudo systemctl restart smbd
+sudo systemctl status smbd
+touch /srv/samba/compartida/adrian{1..100}
+smbclient //10.0.0.120/Compartida -U adrian
+\\10.0.0.120\Compartida
+Usuario: adrian
+Contraseña: (definida)
+cat /srv/samba/compartida/adrian99
+
+===================================================================
+Practica 3: controlador de dominio
+=====================================================================
+sudo apt update
+sudo apt install samba krb5-user winbind smbclient -y
+
+sudo mv /etc/samba/smb.conf /etc/samba/smb.conf.bak
+sudo samba-tool domain provision
+Realm: SO3.INET
+Domain: SO3
+Role: dc
+DNS: SAMBA_INTERNAL
+sudo cp /var/lib/samba/private/krb5.conf /etc/krb5.conf
+sudo systemctl stop smbd nmbd winbind
+
+sudo systemctl unmask samba-ad-dc
+sudo systemctl enable samba-ad-dc
+sudo systemctl start samba-ad-dc
+sudo samba-tool user create lanegracubana
+samba-tool user list
+ipconfig /flushdns
+nslookup SO3.inet
+SO3.inet
+Usuario: Administrator
+SO3\lanegracubana
+whoami
+systeminfo | findstr /B /C:"Dominio"
